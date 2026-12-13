@@ -63,7 +63,7 @@ html,body,button,.lock,.modal{touch-action:manipulation}.lock{-webkit-user-selec
 </div>
 <button class="turn" id="tl" aria-label="왼쪽으로 돌기">◀</button>
 <button class="turn" id="tr" aria-label="오른쪽으로 돌기">▶</button>
-<div class="bar" id="bar" hidden><button id="nb"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" fill="#FFFCF0"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#6A4527" stroke-width="1.6"/></svg>수첩</button><span class="sep"></span><span id="inv"></span></div>
+<div class="bar" id="bar" hidden><button id="nb"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" fill="#FFFCF0"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#6A4527" stroke-width="1.6"/></svg>수첩</button><button id="rec" hidden>내 탈출 기록</button><span class="sep"></span><span id="inv"></span></div>
 <div id="toast" aria-live="polite"></div>
 <div id="aim" hidden></div>
 
@@ -105,6 +105,12 @@ input,select{font:inherit;font-size:17px;min-height:44px;border:2px solid var(--
   <div class="row" style="margin-top:12px;justify-content:space-between"><span style="color:var(--muted);font-size:14px">만든이: 은행고등학교 수학과 이경찬 선생님</span><button id="reset" style="font-size:14px;min-height:36px">처음부터 다시 (교사용)</button></div>
 </div></div>
 
+<div class="modal" id="mRes" hidden><div class="sheet" style="width:min(560px,100%)">
+  <h2 style="font-size:30px;color:var(--forest)">하던 방탈출이 남아 있어요</h2>
+  <p id="rinfo" style="margin:10px 0 14px"></p>
+  <div class="row"><button class="pri" id="rgo">이어서 하기</button><button id="rnew">처음부터 다시 하기</button></div>
+  <p style="margin:12px 0 0;color:var(--muted);font-size:14px">처음부터 다시 하면 이 기기에 저장된 기록과 모은 단서가 모두 지워져요.</p>
+</div></div>
 <div class="modal" id="mNote" hidden><div class="sheet" style="width:min(620px,100%)"><button class="x" id="nx">닫기</button>
   <div class="paper" style="margin-top:34px"><h3 id="ntitle"></h3><div id="nbody"></div></div>
 </div></div>
@@ -269,7 +275,7 @@ function snd(t){if(!sound)return;try{AC=AC||new(window.AudioContext||window.webk
 /* ================= 화면 알림 ================= */
 let tt=null;function say(s,ms){const t=$('toast');t.innerHTML=s;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),ms||2800)}
 function modal(id,on){$(id).hidden=!on;if(on)hideAim()}
-const anyModal=()=>['mStart','mNote','mBook','mLock','mEnd'].some(i=>!$(i).hidden)||!$('pop').hidden;
+const anyModal=()=>['mStart','mRes','mNote','mBook','mLock','mEnd'].some(i=>!$(i).hidden)||!$('pop').hidden;
 function pop(seq,done){const p=$('pop');let k=0;const nx=()=>{if(k>=seq.length){p.hidden=true;done&&done();return}p.hidden=false;p.innerHTML=seq[k++];p.style.animation='none';void p.offsetWidth;p.style.animation='';setTimeout(nx,seq.length>1?800:1500)};nx()}
 
 /* ================= 3D 기본 ================= */
@@ -530,7 +536,7 @@ const ENTER=['교탁 위에 쪽지가 놓여 있다. 먼저 읽어 보자.','수
 function enter(i){
  S.cur=i;const st=S.rooms[i];if(!st.ts){st.ts=Date.now()}save();
  build(i);$('place').textContent=PLACE(i);dots();inv();tick();
- mode='play';$('bar').hidden=false;
+ mode='play';$('bar').hidden=false;$('rec').hidden=!S.end;
  say(i===3&&S.light?'손전등 불빛이 보드게임실을 비춘다.':ENTER[i],3600);
 }
 function leave(){
@@ -600,7 +606,7 @@ $('inv').addEventListener('click',e=>{const b=e.target.closest('button[data-it]'
  say(`<b>${ITEM[id].n}</b>. 맞는 문을 누르면 자동으로 쓴다.`)});
 function tick(){
  if(!S.t0)return;const c=$('clock');c.hidden=false;
- if(inBonus()){c.className='tchip';$('tlab').textContent='보너스';$('tm').textContent=mmss((Date.now()-S.rooms[5].ts)/1000);$('tfill').style.width='100%';return}
+ if(inBonus()){c.className='tchip';$('tlab').textContent='탈출 기록 '+mmss(total())+' · 보너스';$('tm').textContent=mmss((Date.now()-S.rooms[5].ts)/1000);$('tfill').style.width='100%';return}
  const t=total(),left=lim()-t;
  c.className='tchip'+(S.end?' stop':left<0?' over':left<=300?' warn':'');
  if(S.end){$('tlab').textContent='탈출 기록';$('tm').textContent=mmss(t)}
@@ -609,7 +615,7 @@ function tick(){
  $('tfill').style.width=Math.min(100,t/lim()*100)+'%';
 }
 function end(){
- mode='end';$('bar').hidden=true;
+ const ib=inBonus();if(!ib){mode='end';$('bar').hidden=true}
  const rows=Q.map((r,i)=>[r,S.rooms[i]]).filter(([r,st])=>!r.bonus||st.done);
  $('etitle').textContent=S.rooms[5].done?'옥상 문까지 열고 탈출 성공!':'탈출 성공!';
  $('eteam').textContent=S.team||'모둠';$('etime').textContent=mmss(total());$('eraw').textContent=mmss(raw());$('epen').textContent='+'+used()+'분';
@@ -620,7 +626,7 @@ function end(){
  const rv=rows.filter(([r,st])=>need(st));
  $('erev').innerHTML=rv.length?rv.map(([r])=>`<li><b>${r.name}</b>: ${r.rev}<br><span style="color:var(--muted);font-size:14px">→ 3학년 ${r.next}의 바탕이 돼요.</span></li>`).join(''):'<li>모든 자물쇠를 힌트 없이 2번 이내로 열었어요. 3학년 확률과 통계를 시작할 준비가 되어 있어요!</li>';
  if(S.rooms[5].done)$('erev').insertAdjacentHTML('beforeend',`<li>${Q[5].clear}</li>`);
- $('bonus').hidden=!!S.rooms[5].done;dots();tick();modal('mEnd',1);
+ $('bonus').hidden=!!S.rooms[5].done;$('bonus').textContent=ib?'보너스 방으로 돌아가기':'숨겨진 옥상 문 도전';if(ib)$('etitle').textContent='탈출 성공! (지금은 보너스 도전 중)';dots();tick();modal('mEnd',1);
 }
 function text(){return `[은행고 확률과 통계 방탈출 3D] ${S.team||'모둠'} / 탈출 기록 ${mmss(total())} (실제 ${mmss(raw())} + 힌트 ${used()}장) / 제한 ${S.limit}분 ${total()<=lim()?'안에 성공':'초과'}\n`+
  Q.map((r,i)=>[r,S.rooms[i]]).filter(([r,st])=>!r.bonus||st.done).map(([r,st])=>`${r.name}: ${st.te&&st.ts?mmss((st.te-st.ts)/1000):'-'}, 틀림 ${st.tries}, 힌트 ${st.hint?'O':'X'}`).join('\n')}
@@ -663,11 +669,12 @@ $('nx').onclick=()=>modal('mNote',0);$('bx').onclick=()=>modal('mBook',0);$('lx'
 ['mNote','mBook','mLock'].forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)modal(id,0)}));
 $('nb').onclick=()=>{$('bplace').textContent=Q[S.cur].place;$('bbody').innerHTML=bookHTML(S.cur);modal('mBook',1)};
 $('open').onclick=check;
+$('rec').onclick=()=>end();
 $('hb').onclick=()=>{const st=S.rooms[S.cur];if(st.hint||S.hints<1)return;st.hint=1;S.hints--;save();$('hint').hidden=false;hb();tick()};
 $('go').onclick=()=>{S=fresh();S.team=$('team').value.trim().slice(0,20);S.limit=+$('lim').value||40;$('go').disabled=true;snd('go');modal('mStart',0);lockFor=-1;
  pop(['3','2','1','시작!'],()=>{$('go').disabled=false;S.t0=Date.now();save();enter(0)})};
 $('team').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
-$('bonus').onclick=()=>{modal('mEnd',0);pop(['숨겨진 옥상 문<small>보너스 시간은 기록과 따로 재요</small>'],()=>enter(5))};
+$('bonus').onclick=()=>{modal('mEnd',0);if(inBonus())return;pop(['숨겨진 옥상 문<small>보너스 시간은 기록과 따로 재요</small>'],()=>enter(5))};
 $('copy').onclick=()=>{navigator.clipboard.writeText(text()).then(()=>$('cmsg').textContent='복사했어요.',()=>$('cmsg').textContent='복사가 막혀 있어요. 화면을 사진으로 남겨 주세요.')};
 const sb=()=>{$('snd').textContent=sound?'소리 켜짐':'소리 꺼짐'};
 $('snd').onclick=()=>{sound=!sound;try{localStorage.setItem(K+'-snd',sound?'1':'0')}catch(e){}sb()};
@@ -680,7 +687,9 @@ function startScreen(){mode='start';build(0);$('place').textContent='은행고�
 const boot=()=>{$('load').hidden=true;requestAnimationFrame(loop);
  if(!S.t0)startScreen();
  else if(S.end&&!inBonus()){build(Math.min(S.cur,5));$('place').textContent=PLACE(S.cur);end()}
- else enter(S.cur)};
+ else{build(S.cur);$('place').textContent=PLACE(S.cur);$('rinfo').innerHTML=`모둠: <b>${S.team||'모둠'}</b><br>지금 장소: <b>${Q[S.cur].place}</b><br>${inBonus()?'보너스 방 도전 중':'남은 시간: <b>'+(lim()-total()>=0?mmss(lim()-total()):'시간 초과 +'+mmss(total()-lim()))+'</b>'}`;modal('mRes',1)}};
+$('rgo').onclick=()=>{modal('mRes',0);enter(S.cur)};
+$('rnew').onclick=()=>{S=fresh();save();location.reload()};
 (document.fonts&&document.fonts.load?Promise.all([document.fonts.load('40px "Do Hyeon"'),document.fonts.load('20px "Noto Sans KR"')]).catch(()=>0):Promise.resolve()).then(()=>setTimeout(boot,50));
 }
 </script>
